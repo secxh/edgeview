@@ -13,6 +13,10 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](LICENSE)
 [![Language](https://img.shields.io/badge/Console-中文%20%2F%20English-10b981)](#-产品交付界面预览)
 
+<br />
+
+<img src="docs/assets/overview-zh.gif" alt="EdgeView 3D 全球攻击态势感知动态演示" width="100%" />
+
 </div>
 
 ---
@@ -43,22 +47,22 @@
 
 ## 产品交付界面预览
 
-### 1. 全球攻击态势感知（3D 动态地球 · 中文）
-![全球攻击态势感知](docs/assets/overview-zh.png)
+### 1. 全球攻击态势感知（3D 动态地球 · 实时动效 GIF）
+![全球攻击态势感知动态演示](docs/assets/overview-zh.gif)
 
-### 2. 中 / 英文双语一键切换（English Console）
+### 2. 中 / 英文双语一键切换（English SOC Console）
 ![Threat Posture English](docs/assets/overview-en.png)
 
-### 3. 攻击溯源与 AI Agent 行为画像
+### 3. 攻击溯源与 AI Agent 全链路画像（6 阶段杀伤链 + 评分仪表盘）
 ![攻击溯源](docs/assets/attribution.png)
 
-### 4. 威胁日志与 OWASP 分类证据链
+### 4. 威胁日志与 OWASP 分类证据链（多协议 HTTP / HTTPS / MCP）
 ![威胁日志](docs/assets/threat-logs.png)
 
-### 5. 威胁情报 API 接口与令牌管理
+### 5. 威胁情报 API 接口与令牌管理（标准 Bearer / X-API-Key 认证）
 ![威胁情报 API 接口与令牌](docs/assets/intel-api.png)
 
-### 6. 控制台安全登录页
+### 6. 控制台安全登录页（暗色磨砂 + 双语切换）
 ![控制台登录页](docs/assets/login.png)
 
 ---

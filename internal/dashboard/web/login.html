@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>EdgeView · 登录</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/login.css">
+<script src="/static/theme.js"></script>
+<script src="/static/i18n.js"></script>
+</head>
+<body class="login">
+  <button type="button" id="login-lang-btn" class="login-lang" aria-label="Switch language">EN</button>
+  <main class="login-shell">
+    <section class="login-hero">
+      <img src="/static/favicon.svg" alt="" width="48" height="48">
+      <p class="eyebrow">Deception Intelligence</p>
+      <h1 data-zh="把每一次试探，留在可研判的证据链里。" data-en="Capture every probe inside an actionable evidence chain.">把每一次试探，留在可研判的证据链里。</h1>
+      <p class="lead" data-zh="被动诱捕、攻击链路和攻击类型，集中在同一块研判台上。" data-en="Passive deception, kill chains, and threat telemetry unified in one console.">被动诱捕、攻击链路和攻击类型，集中在同一块研判台上。</p>
+      <ul>
+        <li data-zh="攻击源画像与阶段推进" data-en="Attacker profiling & kill-chain progression">攻击源画像与阶段推进</li>
+        <li data-zh="请求、应答与模型消耗可回看" data-en="Full request/response replay & token cost">请求、应答与模型消耗可回看</li>
+        <li data-zh="历史日志随部署写入分析库" data-en="Persistent analytics & threat intel API">历史日志随部署写入分析库</li>
+      </ul>
+    </section>
+    <form class="lcard" method="post" action="/login">
+      <div class="lbrand">
+        <div>
+          <h2 data-zh="登录研判台" data-en="Console Sign In">登录研判台</h2>
+          <p data-zh="仅限授权人员" data-en="Authorized personnel only">仅限授权人员</p>
+        </div>
+      </div>
+      <!--ERR-->
+      <label for="username" data-zh="用户名" data-en="Username">用户名</label>
+      <input class="in" id="username" name="username" autocomplete="username" autofocus required>
+      <label for="password" data-zh="密码" data-en="Password">密码</label>
+      <input class="in" id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="btn pri" data-zh="进入控制台" data-en="Sign In">进入控制台</button>
+      <p class="foot" data-zh="所有登录行为均受频率限制" data-en="All sign-in attempts are rate-limited">所有登录行为均受频率限制</p>
+    </form>
+  </main>
+</body>
+</html>

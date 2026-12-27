@@ -1,0 +1,43 @@
+body.login {
+  min-height: 100vh; margin: 0; display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(900px 480px at 12% 0%, rgba(110,168,255,.18), transparent 58%),
+    radial-gradient(720px 420px at 100% 100%, rgba(212,180,131,.10), transparent 55%),
+    var(--bg);
+}
+.login-lang {
+  position: fixed; top: 18px; right: 20px; z-index: 10;
+  padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--line2); background: color-mix(in srgb, var(--panel) 86%, transparent);
+  color: var(--tx2); font-size: 12px; font-weight: 650; letter-spacing: .03em; transition: .15s;
+}
+.login-lang:hover { border-color: var(--ac); color: var(--tx); }
+main.login-shell {
+  width: min(780px, 92vw); max-width: 780px; margin: 0; padding: 0;
+  display: grid; grid-template-columns: 1.04fr .96fr;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line); border-radius: 22px; overflow: hidden;
+  box-shadow: 0 30px 80px rgba(0,0,0,.35);
+}
+.login-hero { padding: 36px 32px; border-right: 1px solid var(--line); }
+.login-hero img { border-radius: 12px; width: 42px; height: 42px; }
+.login-hero .eyebrow { margin: 18px 0 8px; color: var(--gold); letter-spacing: .18em; text-transform: uppercase; font-size: 11px; font-weight: 700; }
+.login-hero h1 { margin: 0; font-size: 25px; line-height: 1.3; letter-spacing: -.03em; font-weight: 650; }
+.login-hero .lead { margin: 12px 0 0; color: var(--tx2); font-size: 13.5px; line-height: 1.65; max-width: 32ch; }
+.login-hero ul { margin: 22px 0 0; padding: 0; list-style: none; color: var(--tx2); font-size: 13px; }
+.login-hero li { padding: 6px 0 6px 16px; position: relative; }
+.login-hero li::before { content: ""; position: absolute; left: 0; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--ac); }
+.lcard { padding: 36px 30px 28px; background: transparent; border: 0; box-shadow: none; width: auto; max-width: none; }
+.lbrand { margin-bottom: 22px; }
+.lbrand h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.lbrand p { margin: 5px 0 0; color: var(--mu); font-size: 12.5px; }
+.lcard label { display: block; font-size: 12px; color: var(--mu); margin: 0 0 6px; font-weight: 600; }
+.lcard .in { width: 100%; padding: 11px 12px; margin-bottom: 14px; font-size: 13.5px; background: var(--bg); }
+.lcard .btn.pri { width: 100%; padding: 11px; font-size: 14px; letter-spacing: .04em; margin-top: 4px; }
+.lcard .err { background: var(--red-bg); color: var(--red); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; font-weight: 600; }
+.lcard .foot { text-align: center; color: var(--mu); font-size: 12px; margin: 14px 0 0; }
+@media (max-width: 760px) {
+  main.login-shell { width: min(400px, 92vw); grid-template-columns: 1fr; }
+  .login-hero { display: none; }
+  .lcard { padding: 30px 24px 24px; }
+}

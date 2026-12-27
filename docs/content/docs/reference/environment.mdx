@@ -1,0 +1,33 @@
+---
+title: Environment Variables
+description: Override core settings and provide deployment secrets without editing YAML.
+---
+
+Non-empty runtime environment values override core YAML. Boolean values use Go's accepted boolean syntax, including `true`/`false`, `1`/`0`, and `t`/`f` with accepted case variants. An invalid boolean stops configuration loading.
+
+| Variable | Type | Meaning |
+| --- | --- | --- |
+| `EDGEVIEW_LOGGING_DEBUG` | boolean | Enable debug logging |
+| `EDGEVIEW_LOGGING_DEBUG_REPORT_CALLER` | boolean | Include caller information |
+| `EDGEVIEW_LOGGING_LOG_DISABLE_TIMESTAMP` | boolean | Disable log timestamps |
+| `EDGEVIEW_LOGGING_LOGS_PATH` | string | Log directory |
+| `EDGEVIEW_RABBITMQ_ENABLED` | boolean | Enable RabbitMQ tracing |
+| `EDGEVIEW_RABBITMQ_URI` | string | AMQP connection URI |
+| `EDGEVIEW_PROMETHEUS_ENABLED` | boolean | Enable the metrics listener (default `false`); overrides `core.prometheus.enabled` |
+| `EDGEVIEW_PROMETHEUS_PATH` | string | Metrics HTTP path; does not enable the listener |
+| `EDGEVIEW_PROMETHEUS_PORT` | string | Metrics listen address, such as `:2112` |
+| `EDGEVIEW_CLOUD_ENABLED` | boolean | Enable optional Cloud reporting |
+| `EDGEVIEW_CLOUD_URI` | string | Cloud endpoint |
+| `EDGEVIEW_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |
+| `EDGEVIEW_SERVICES_CONFIG` | JSON array | Replace service-directory loading with inline service objects |
+| `EDGEVIEW_LLM_API_KEY` | secret string | API key for the `openai` LLM provider. Keep it in a dedicated `.env.llm`, separate from the project `.env`. The old `OPEN_AI_SECRET_KEY` is ignored. Not needed for Ollama |
+| `EDGEVIEW_GITHUB_TOKEN` | secret string | Private GitHub repository credential for plugin commands and the installer |
+| `NO_COLOR` | presence flag | Disable colored CLI output |
+
+`EDGEVIEW_SERVICES_CONFIG` takes precedence over `--conf-services`. It must be a JSON array, uses the same field names as service YAML, and is validated by the same schema and procedural checks.
+
+## Installer-Only Variables
+
+The installation script also accepts `EDGEVIEW_INSTALL_REF` to select a Git tag, branch, or commit and `EDGEVIEW_INSTALL_DIR` to choose the clone directory. Cloud URI/token and the GitHub token can also seed installer prompts. These variables control installation and are not core YAML overrides.
+
+Never commit values containing credentials. Use your orchestrator's secret store and restrict log, queue, and Cloud retention.

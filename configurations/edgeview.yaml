@@ -1,0 +1,32 @@
+core:
+  logging:
+    debug: false
+    debugReportCaller: false
+    logDisableTimestamp: true
+    logsPath: /dist/logs/edgeview.log
+  tracings:
+    rabbit-mq:
+      enabled: false
+      uri: ""
+  prometheus:
+    enabled: false
+    path: "/metrics"
+    port: ":2112"
+  edgeview-cloud:
+    enabled: false
+    uri: ""
+    auth-token: ""
+  # Built-in web UI for viewing recent hits. DISABLED here with NO parameters:
+  # every dashboard setting (address / username / password / allowedIps /
+  # maxEvents) lives ONLY in .env via EDGEVIEW_DASHBOARD_*. If enabled via .env
+  # without those parameters, startup fails closed (empty address/credentials
+  # abort), so there is no insecure default. See .env.example for the list.
+  dashboard:
+    enabled: false  # PostgreSQL event store for long-term analysis (dashboard attack chains,
+  # AI-consumption curves, retention). DISABLED here with NO parameters: the
+  # connection string carries a password, so it is only ever supplied through
+  # the environment (EDGEVIEW_DATABASE_ENABLED / _DSN / _RETENTION_DAYS), which
+  # ./deploy.sh writes to a separate .env.db. Without it the dashboard runs in
+  # memory mode (recent events only, lost on restart except what the log replays).
+  database:
+    enabled: false

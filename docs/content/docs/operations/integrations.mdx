@@ -1,0 +1,14 @@
+---
+title: Optional Integrations
+description: Connect RabbitMQ, Prometheus, LLM providers, and Edgeview Cloud with explicit data-flow controls.
+---
+
+RabbitMQ is configured under `core.tracings.rabbit-mq`. Edgeview Cloud uses `core.edgeview-cloud` or `EDGEVIEW_CLOUD_*` variables and requires both a URI and authorization token. The installer can verify the Cloud endpoint and writes credentials to a private `.env` file.
+
+LLM providers are configured per service. OpenAI uses `EDGEVIEW_LLM_API_KEY` (a dedicated `.env.llm`, separate from `.env`); Ollama uses a configured `host`. Keep provider egress allowlisted and document what captured input is sent to each provider.
+
+These integrations are optional and are not required for a local static-handler deployment.
+
+## Beyond Edgeview Runtime
+
+<BeyondRuntime />

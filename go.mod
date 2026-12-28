@@ -9,7 +9,7 @@ require (
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/jarcoal/httpmock v1.4.2
 	github.com/lionsoul2014/ip2region/binding/golang v0.0.0-20261202041647-ac864b6e1901
-	github.com/mark3labs/mcp-go v1.6.0
+	github.com/mark3labs/mcp-go v1.10.0
 	github.com/melbahja/goph v1.5.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/rabbitmq/amqp091-go v1.17.0

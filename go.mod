@@ -6,7 +6,7 @@ require (
 	github.com/gliderlabs/ssh v0.3.8
 	github.com/go-resty/resty/v2 v2.17.2
 	github.com/google/uuid v1.6.0
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/jarcoal/httpmock v1.4.2
 	github.com/lionsoul2014/ip2region/binding/golang v0.0.0-20261202041647-ac864b6e1901
 	github.com/mark3labs/mcp-go v1.6.0

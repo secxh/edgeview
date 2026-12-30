@@ -32,7 +32,7 @@ func loadHistoryInto(path string, keep int, onEvent func(tracer.Event), onExchan
 	total := 0
 	for _, name := range files {
 		n, err := tracer.ReplayLogFile(name, func(e tracer.Event) {
-			tracer.RestoreProfile(e)
+			e = tracer.RestoreProfiled(e)
 			if onEvent != nil {
 				onEvent(e)
 			}

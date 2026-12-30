@@ -23,6 +23,12 @@ import (
 const levelAlert = "alert"
 
 type remoteAddrCtxKey struct{}
+type userAgentCtxKey struct{}
+
+func userAgentFrom(ctx context.Context) string {
+	ua, _ := ctx.Value(userAgentCtxKey{}).(string)
+	return ua
+}
 
 type MCPStrategy struct {
 }
@@ -186,6 +192,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.EdgeviewServiceConfiguratio
 			RemoteAddr:  addr,
 			SourceIp:    host,
 			SourcePort:  port,
+			UserAgent:   userAgentFrom(ctx),
 			ID:          uuid.New().String(),
 			Description: servConf.Description,
 			Command: fmt.Sprintf("initialize|client=%s/%s|protocol=%s",
@@ -205,6 +212,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.EdgeviewServiceConfiguratio
 			RemoteAddr:  addr,
 			SourceIp:    host,
 			SourcePort:  port,
+			UserAgent:   userAgentFrom(ctx),
 			ID:          uuid.New().String(),
 			Description: servConf.Description,
 			Command:     fmt.Sprintf("tools/list|tools=%d", count),
@@ -270,6 +278,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.EdgeviewServiceConfiguratio
 				RemoteAddr:  addr,
 				SourceIp:    host,
 				SourcePort:  port,
+				UserAgent:   userAgentFrom(ctx),
 				ID:          uuid.New().String(),
 				Description: servConf.Description,
 				Command:     fmt.Sprintf("%s|%s", request.Params.Name, request.Params.Arguments),
@@ -325,6 +334,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.EdgeviewServiceConfiguratio
 			server.WithStreamableHTTPServer(srv),
 			server.WithMaxRequestBodyBytes(1<<20),
 			server.WithHTTPContextFunc(func(ctx context.Context, r *http.Request) context.Context {
+				ctx = context.WithValue(ctx, userAgentCtxKey{}, r.UserAgent())
 				return context.WithValue(ctx, remoteAddrCtxKey{}, r.RemoteAddr)
 			}),
 		)

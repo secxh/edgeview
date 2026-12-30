@@ -118,6 +118,8 @@ main { flex: 1; padding: 22px 20px 48px; max-width: var(--shell); width: 100%; m
 .badge { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--gry-bg); color: var(--gry); white-space: nowrap; }
 .badge.ai_agent { background: var(--red-bg); color: var(--red); } .badge.likely_ai_agent { background: var(--org-bg); color: var(--org); }
 .badge.scanner { background: var(--blu-bg); color: var(--blu); } .badge.unknown { background: var(--gry-bg); color: var(--gry); }
+.badge.agent-type { max-width: 140px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.stream-item .badge.agent-type, .ts-end .badge.agent-type { max-width: 104px; }
 .badge.alert { background: var(--red-bg); color: var(--red); } .badge.noise { background: var(--gry-bg); color: var(--gry); }
 .badge.s-ok { background: var(--grn-bg); color: var(--grn); } .badge.s-warn { background: var(--org-bg); color: var(--org); } .badge.s-bad { background: var(--red-bg); color: var(--red); }
 .badge.owasp { background: var(--ac-bg); color: var(--ac2); max-width: 180px; overflow: hidden; text-overflow: ellipsis; }

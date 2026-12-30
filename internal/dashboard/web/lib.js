@@ -358,7 +358,19 @@
     }));
   }
 
-  const classBadge = (c) => h('span', { class: 'badge ' + (c || 'unknown'), text: CLASS[c] || CLASS.unknown });
+  const classLabel = (c, type) => {
+    const base = CLASS[c] || CLASS.unknown;
+    if (!type) return base;
+    if (c === 'ai_agent') return type;
+    if (c === 'likely_ai_agent') return t('疑似 ', 'Likely ') + type;
+    return base;
+  };
+  const classBadge = (c, type) => {
+    const label = classLabel(c, type);
+    const base = CLASS[c] || CLASS.unknown;
+    if (label === base) return h('span', { class: 'badge ' + (c || 'unknown'), text: base });
+    return h('span', { class: 'badge agent-type ' + c, title: base + ' · ' + type, text: label });
+  };
   const stageLabel = (st) => STAGE[st] || st || '-';
 
   // heatmap draws request counts by local day (rows) and hour (columns).
@@ -390,5 +402,5 @@
   }
 
   window.__ev = { h, s, add, clear, $, t, syncI18n, i18n: I, fmtN, fmtK, fmtDur, fmtMs, fmtHeld, heldMsOf, fmtBytes, fmtTime, fmtFull, ago, toast, copyText, api, apiSend, state,
-    areaChart, consumptionChart, sparkline, donut, barList, classBadge, stageLabel, heatmap, CLASS, CLASS_ORDER, STAGE, STAGE_HINT, RANGES, SPARK };
+    areaChart, consumptionChart, sparkline, donut, barList, classBadge, classLabel, stageLabel, heatmap, CLASS, CLASS_ORDER, STAGE, STAGE_HINT, RANGES, SPARK };
 })();

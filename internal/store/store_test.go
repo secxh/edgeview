@@ -444,3 +444,61 @@ func TestSourceClassNeverDowngradesAfterIdleSession(t *testing.T) {
 		t.Fatalf("source signals were wiped after idle session: %+v", pg.Rows[0].Signals)
 	}
 }
+
+func TestStoreAgentType(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	first := ev("t1", "203.0.113.80", now.Add(-2*time.Minute), "recon", "ai_agent", 60)
+	first.UserAgent = "python-httpx/0.27"
+	second := ev("t2", "203.0.113.80", now.Add(-time.Minute), "recon", "ai_agent", 80)
+	second.UserAgent = "python-httpx/0.27"
+	second.Metadata["agent_type"] = "HexStrike"
+	later := ev("t3", "203.0.113.80", now, "recon", "unknown", 0)
+	later.UserAgent = "curl/8"
+	legacy := ev("t4", "203.0.113.81", now.Add(-time.Minute), "recon", "unknown", 0)
+	legacy.UserAgent = "NyxStrike/1.0"
+	s.AddEvent(first)
+	s.AddEvent(second)
+	s.AddEvent(later)
+	s.AddEvent(legacy)
+
+	r := insight.ParseRange("24h", time.Now())
+	waitFor(t, "events", func() bool {
+		o, err := s.Overview(ctx, r)
+		return err == nil && o.Events == 4
+	})
+	pg, err := s.Sources(ctx, insight.SourceFilter{Range: r, Q: "hexstrike"})
+	if err != nil || len(pg.Rows) != 1 || pg.Rows[0].AgentType != "HexStrike" {
+		t.Fatalf("sources: %v %+v", err, pg.Rows)
+	}
+	evs, err := s.Events(ctx, insight.EventFilter{Range: r, Source: "203.0.113.80"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range evs.Rows {
+		want := "HexStrike"
+		if e.ID == "t3" {
+			want = ""
+		}
+		if e.AgentType != want {
+			t.Fatalf("event %s agent type %q", e.ID, e.AgentType)
+		}
+	}
+	if d, _, err := s.Event(ctx, "t1"); err != nil || d.AgentType != "HexStrike" {
+		t.Fatalf("event detail: %v %q", err, d.AgentType)
+	}
+
+	s.relabelOWASP(ctx)
+	d, ok, err := s.SourceDetail(ctx, "203.0.113.81", r, 1, 10)
+	if err != nil || !ok || d.AgentType != "NyxStrike" || d.Class != "ai_agent" {
+		t.Fatalf("relabelled source: %v %+v", err, d.SourceRow)
+	}
+	o, _ := s.Overview(ctx, r)
+	for _, h := range o.Held {
+		if h.AgentType == "" {
+			t.Fatalf("held row without agent type: %+v", h)
+		}
+	}
+}

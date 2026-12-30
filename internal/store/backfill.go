@@ -211,6 +211,8 @@ func (s *Store) backfillIPRegistries(ctx context.Context, logPath string, seenAl
 func (s *Store) relabelOWASP(ctx context.Context) {
 	const pageSize = 1000
 	lastID := ""
+	found := map[string]agentFinding{}
+	defer s.labelAgentTypes(ctx, found)
 	type pending struct {
 		id, owaspID, owaspName, attackType string
 		raw                                []byte
@@ -247,6 +249,13 @@ func (s *Store) relabelOWASP(ctx context.Context) {
 			if err := json.Unmarshal(p.raw, &e); err != nil {
 				continue
 			}
+			if t, strong := tracer.DetectAgentType(e); t != "" {
+				if ip, ok := ipArg(eventSource(e)).(string); ok {
+					if prev, seen := found[ip]; !seen || (strong && !prev.strong) {
+						found[ip] = agentFinding{agent: t, strong: strong}
+					}
+				}
+			}
 			e.OwaspID, e.OwaspName, e.AttackType = "", "", ""
 			tracer.EnsureOWASP(&e)
 			if e.OwaspID == p.owaspID && e.OwaspName == p.owaspName && e.AttackType == p.attackType {
@@ -259,6 +268,49 @@ func (s *Store) relabelOWASP(ctx context.Context) {
 			return
 		}
 	}
+}
+
+type agentFinding struct {
+	agent  string
+	strong bool
+}
+
+// labelAgentTypes records framework fingerprints found in stored events whose
+// log lines may already have been rotated away.
+func (s *Store) labelAgentTypes(ctx context.Context, found map[string]agentFinding) {
+	if len(found) == 0 || ctx.Err() != nil {
+		return
+	}
+	b := &pgx.Batch{}
+	flush := func() {
+		if b.Len() == 0 {
+			return
+		}
+		if err := drain(s.pool.SendBatch(ctx, b), b.Len()); err != nil {
+			log.Warnf("Labelling AI agent types failed: %s", err.Error())
+		}
+		b = &pgx.Batch{}
+	}
+	for ip, f := range found {
+		sig, weight := tracer.AgentTypeWeight(f.strong)
+		if f.strong {
+			b.Queue(`UPDATE sources SET agent_type = $2, class = 'ai_agent',
+				agent_score = GREATEST(agent_score, $3),
+				signals = ARRAY(SELECT DISTINCT x FROM unnest(signals || ARRAY[$4::text]) AS t(x) WHERE x <> '' ORDER BY 1)
+				WHERE ip = $1::inet AND agent_type = ''`, ip, f.agent, weight, sig)
+			b.Queue(`UPDATE events SET agent_class = 'ai_agent', agent_score = GREATEST(agent_score, $2)
+				WHERE source_ip = $1::inet AND agent_class <> 'ai_agent' AND id NOT LIKE 'ipreg-%'`, ip, weight)
+		} else {
+			b.Queue(`UPDATE sources SET agent_type = $2,
+				agent_score = GREATEST(agent_score, $3),
+				signals = ARRAY(SELECT DISTINCT x FROM unnest(signals || ARRAY[$4::text]) AS t(x) WHERE x <> '' ORDER BY 1)
+				WHERE ip = $1::inet AND agent_type = '' AND class IN ('ai_agent', 'likely_ai_agent')`, ip, f.agent, weight, sig)
+		}
+		if b.Len() >= 200 {
+			flush()
+		}
+	}
+	flush()
 }
 
 func isNotExist(err error) bool { return errors.Is(err, os.ErrNotExist) }

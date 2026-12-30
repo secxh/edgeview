@@ -171,8 +171,8 @@ const insertExchange = `INSERT INTO exchanges
  WHERE exchanges.held_ms = 0 AND EXCLUDED.held_ms > exchanges.held_ms`
 
 const upsertSource = `INSERT INTO sources
- (ip, first_seen, last_seen, class, stage, stage_rank, agent_score, signals, user_agent)
- VALUES ($1::inet,$2,$3,$4,$5,$6,$7,$8,$9)
+ (ip, first_seen, last_seen, class, stage, stage_rank, agent_score, signals, user_agent, agent_type)
+ VALUES ($1::inet,$2,$3,$4,$5,$6,$7,$8,$9,$10)
  ON CONFLICT (ip) DO UPDATE SET
    first_seen  = LEAST(sources.first_seen, EXCLUDED.first_seen),
    last_seen   = GREATEST(sources.last_seen, EXCLUDED.last_seen),
@@ -190,7 +190,9 @@ const upsertSource = `INSERT INTO sources
                  END,
    agent_score = GREATEST(sources.agent_score, EXCLUDED.agent_score),
    signals     = ARRAY(SELECT DISTINCT x FROM unnest(sources.signals || EXCLUDED.signals) AS t(x) WHERE x <> '' ORDER BY 1),
-   user_agent  = CASE WHEN EXCLUDED.user_agent <> '' AND EXCLUDED.last_seen >= sources.last_seen THEN EXCLUDED.user_agent ELSE sources.user_agent END`
+   user_agent  = CASE WHEN EXCLUDED.user_agent <> '' AND EXCLUDED.last_seen >= sources.last_seen THEN EXCLUDED.user_agent ELSE sources.user_agent END,
+   agent_type  = CASE WHEN EXCLUDED.agent_type <> '' AND (sources.agent_type = '' OR EXCLUDED.last_seen >= sources.last_seen)
+                      THEN EXCLUDED.agent_type ELSE sources.agent_type END`
 
 type sourceAgg struct {
 	ip        any
@@ -202,6 +204,7 @@ type sourceAgg struct {
 	score     int
 	signals   []string
 	userAgent string
+	agentType string
 }
 
 func (s *Store) writeBatch(ctx context.Context, items []item) error {
@@ -266,6 +269,9 @@ func (s *Store) writeBatch(ctx context.Context, items []item) error {
 					agg.score = score
 				}
 				agg.signals = mergeSignals(agg.signals, splitSignals(e.Metadata["agent_signals"]))
+				if t := e.Metadata["agent_type"]; t != "" && (agg.agentType == "" || !ts.Before(agg.last)) {
+					agg.agentType = clean(t)
+				}
 				if r := tracer.StageRank(stage); r >= agg.rank {
 					agg.rank = r
 					agg.stage = stage
@@ -285,7 +291,7 @@ func (s *Store) writeBatch(ctx context.Context, items []item) error {
 		if a.stage == "" {
 			a.stage = tracer.StageName(0)
 		}
-		b.Queue(upsertSource, a.ip, a.first, a.last, a.class, a.stage, a.rank, a.score, nonNil(a.signals), a.userAgent)
+		b.Queue(upsertSource, a.ip, a.first, a.last, a.class, a.stage, a.rank, a.score, nonNil(a.signals), a.userAgent, a.agentType)
 		nSrc++
 	}
 	if b.Len() == 0 {

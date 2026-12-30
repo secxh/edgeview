@@ -44,6 +44,27 @@ func RestoreProfile(e Event) {
 	}
 }
 
+// RestoreProfiled is RestoreProfile that also returns the event with any
+// improved session classification or newly recognised agent type.
+func RestoreProfiled(e Event) Event {
+	if singleton == nil {
+		return e
+	}
+	singleton.observeIP(e)
+	if singleton.profiles == nil {
+		return e
+	}
+	ts, err := time.Parse(time.RFC3339, e.DateTime)
+	if err != nil {
+		return e
+	}
+	enriched := singleton.profiles.observeAt(e, ts)
+	if x, ok := exchangeFromEvent(e); ok {
+		singleton.profiles.observeExchange(x)
+	}
+	return upgradeEvent(e, enriched)
+}
+
 // SessionReplayer enriches historical events that were logged before session
 // profiling was added, deriving agent_class / session_stage in chronological
 // order without touching the live singleton tracer.
@@ -68,7 +89,10 @@ func (r *SessionReplayer) Observe(e Event) Event {
 	if err != nil {
 		return e
 	}
-	enriched := r.p.observeAt(e, ts)
+	return upgradeEvent(e, r.p.observeAt(e, ts))
+}
+
+func upgradeEvent(e, enriched Event) Event {
 	existingClass := e.Metadata["agent_class"]
 	if existingClass == "" {
 		return enriched
@@ -78,6 +102,14 @@ func (r *SessionReplayer) Observe(e Event) Event {
 	newScore, _ := strconv.Atoi(enriched.Metadata["agent_score"])
 	if ClassRank(newClass) > ClassRank(existingClass) || (ClassRank(newClass) == ClassRank(existingClass) && newScore > oldScore) {
 		return enriched
+	}
+	if t := enriched.Metadata["agent_type"]; t != "" && e.Metadata["agent_type"] == "" && IsAgentClass(existingClass) {
+		md := make(map[string]string, len(e.Metadata)+1)
+		for k, v := range e.Metadata {
+			md[k] = v
+		}
+		md["agent_type"] = t
+		e.Metadata = md
 	}
 	return e
 }

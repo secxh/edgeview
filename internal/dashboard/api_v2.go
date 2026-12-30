@@ -328,14 +328,14 @@ func (s *Server) handleExportEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="edgeview-events.csv"`)
 	cw := csv.NewWriter(w)
 	_ = cw.Write([]string{"time", "event_id", "protocol", "source", "country", "surface", "method", "uri", "level",
-		"alert_reason", "type_id", "attack_type", "class", "stage", "resp_status", "resp_bytes", "held_ms"})
+		"alert_reason", "type_id", "attack_type", "class", "stage", "resp_status", "resp_bytes", "held_ms", "agent_type"})
 	written := 0
 	page := first
 	for {
 		for _, e := range page.Rows {
 			_ = cw.Write([]string{e.Time.UTC().Format(time.RFC3339), e.ID, e.Protocol, e.Source, csvSafe(e.Country),
 				csvSafe(e.Surface), csvSafe(e.Method), csvSafe(e.URI), e.Level, csvSafe(e.AlertReason), csvSafe(e.OwaspID), csvSafe(e.AttackType), e.Class, e.Stage,
-				strconv.Itoa(e.RespStatus), strconv.Itoa(e.RespBytes), strconv.FormatInt(e.HeldMs, 10)})
+				strconv.Itoa(e.RespStatus), strconv.Itoa(e.RespBytes), strconv.FormatInt(e.HeldMs, 10), csvSafe(e.AgentType)})
 			written++
 		}
 		if written >= maxExportRows || written >= page.Total || len(page.Rows) == 0 {

@@ -298,7 +298,8 @@ func (s *Store) heldRows(ctx context.Context, r insight.Range) ([]insight.HeldRo
 		       (coalesce(sum(x.held_ms),0)::bigint / 1000),
 		       count(*),
 		       coalesce(max(s.class), 'unknown'),
-		       coalesce(max(s.stage), 'recon')
+		       coalesce(max(s.stage), 'recon'),
+		       coalesce(max(s.agent_type), '')
 		FROM events e
 		LEFT JOIN exchanges x ON x.event_id = e.id
 		LEFT JOIN sources s ON s.ip = e.source_ip
@@ -314,9 +315,10 @@ func (s *Store) heldRows(ctx context.Context, r insight.Range) ([]insight.HeldRo
 	ips := make([]string, 0, 100)
 	for rows.Next() {
 		var row insight.HeldRow
-		if err := rows.Scan(&row.IP, &row.HeldMs, &row.HeldSeconds, &row.Requests, &row.Class, &row.Stage); err != nil {
+		if err := rows.Scan(&row.IP, &row.HeldMs, &row.HeldSeconds, &row.Requests, &row.Class, &row.Stage, &row.AgentType); err != nil {
 			return nil, err
 		}
+		row.AgentType = tracer.VisibleAgentType(row.Class, row.AgentType)
 		c := geo.Lookup(row.IP)
 		row.Country, row.CountryCode, row.Flag = c.Name, c.Code, c.Flag
 		out = append(out, row)
@@ -389,7 +391,7 @@ func (s *Store) sources(ctx context.Context, f insight.SourceFilter) (insight.So
 	} else if q := strings.TrimSpace(f.Q); q != "" {
 		args = append(args, "%"+likeEscape(q)+"%")
 		n := len(args)
-		where = fmt.Sprintf(` WHERE (host(a.ip) ILIKE $%d OR s.user_agent ILIKE $%d OR array_to_string(s.signals, ',') ILIKE $%d)`, n, n, n)
+		where = fmt.Sprintf(` WHERE (host(a.ip) ILIKE $%d OR s.user_agent ILIKE $%d OR array_to_string(s.signals, ',') ILIKE $%d OR s.agent_type ILIKE $%d)`, n, n, n, n)
 	}
 	base := `
 	WITH a AS (
@@ -410,7 +412,8 @@ func (s *Store) sources(ctx context.Context, f insight.SourceFilter) (insight.So
 	         a.last_seen, a.requests, a.alerts, a.protocols, a.surfaces,
 	         coalesce(s.class,'unknown') AS class, coalesce(s.stage,'recon') AS stage,
 	         coalesce(s.agent_score,0) AS score, coalesce(s.signals,'{}') AS signals, coalesce(s.user_agent,'') AS ua,
-	         coalesce(x.n,0) AS xn, coalesce(x.held,0) AS held, coalesce(x.rq,0) AS rq, coalesce(x.rs,0) AS rs
+	         coalesce(x.n,0) AS xn, coalesce(x.held,0) AS held, coalesce(x.rq,0) AS rq, coalesce(x.rs,0) AS rs,
+	         coalesce(s.agent_type,'') AS agent_type
 	  FROM a LEFT JOIN sources s ON s.ip = a.ip LEFT JOIN x ON x.ip = a.ip` + where + `)`
 
 	page.ByClass = map[string]int{}
@@ -480,10 +483,11 @@ func (s *Store) sources(ctx context.Context, f insight.SourceFilter) (insight.So
 			var total int
 			if err := rows.Scan(&sr.IP, &sr.FirstSeen, &sr.LastSeen, &sr.Requests, &sr.Alerts, &sr.Protocols,
 				&sr.Surfaces, &sr.Class, &sr.Stage, &sr.AgentScore, &sr.Signals, &sr.UserAgent,
-				&xn, &held, &rq, &rs, &total); err != nil {
+				&xn, &held, &rq, &rs, &sr.AgentType, &total); err != nil {
 				rErr = err
 				return
 			}
+			sr.AgentType = tracer.VisibleAgentType(sr.Class, sr.AgentType)
 			gotTotal = total
 			addCost(&sr.Cost, xn, held, rq, rs)
 			fillGeo(&sr)
@@ -808,7 +812,44 @@ func (s *Store) events(ctx context.Context, f insight.EventFilter) (insight.Even
 	if page.Rows == nil {
 		page.Rows = []insight.EventRow{}
 	}
-	return page, rows.Err()
+	if err := rows.Err(); err != nil {
+		return page, err
+	}
+	rows.Close()
+	return page, s.fillAgentTypes(ctx, page.Rows)
+}
+
+// fillAgentTypes attaches the source's recognised AI agent framework to the
+// events of one page.
+func (s *Store) fillAgentTypes(ctx context.Context, rows []insight.EventRow) error {
+	seen := map[string]bool{}
+	var ips []string
+	for _, r := range rows {
+		if r.Source != "" && tracer.IsAgentClass(r.Class) && !seen[r.Source] {
+			seen[r.Source] = true
+			ips = append(ips, r.Source)
+		}
+	}
+	if len(ips) == 0 {
+		return nil
+	}
+	res, err := s.pool.Query(ctx, `SELECT host(ip), agent_type FROM sources WHERE ip = ANY($1::inet[]) AND agent_type <> ''`, ips)
+	if err != nil {
+		return err
+	}
+	defer res.Close()
+	types := map[string]string{}
+	for res.Next() {
+		var ip, t string
+		if err := res.Scan(&ip, &t); err != nil {
+			return err
+		}
+		types[ip] = t
+	}
+	for i := range rows {
+		rows[i].AgentType = tracer.VisibleAgentType(rows[i].Class, types[rows[i].Source])
+	}
+	return res.Err()
 }
 
 // Event implements insight.Repository.
@@ -834,18 +875,20 @@ func (s *Store) event(ctx context.Context, id string) (insight.EventDetail, bool
 		       e.owasp_id, e.owasp_name, e.attack_type,
 		       e.agent_class, e.session_stage, e.raw, x.req_bytes, x.resp_bytes, x.resp_status, x.held_ms,
 		       x.resp_preview, x.resp_truncated, x.llm_outcome, x.llm_provider, x.llm_model,
-		       x.llm_prompt_tokens, x.llm_completion_tokens, x.llm_ms, x.llm_calls
-		FROM events e LEFT JOIN exchanges x ON x.event_id = e.id WHERE e.id = $1`, id).
+		       x.llm_prompt_tokens, x.llm_completion_tokens, x.llm_ms, x.llm_calls, coalesce(s.agent_type,'')
+		FROM events e LEFT JOIN exchanges x ON x.event_id = e.id LEFT JOIN sources s ON s.ip = e.source_ip
+		WHERE e.id = $1`, id).
 		Scan(&d.ID, &d.Time, &d.Protocol, &d.Source, &d.Surface, &d.Method, &d.URI, &d.Level, &d.AlertReason,
 			&d.OwaspID, &d.OwaspName, &d.AttackType,
 			&d.Class, &d.Stage, &raw, &rq, &rs, &rstatus, &held,
-			&preview, &truncated, &outcome, &provider, &model, &pin, &pout, &llmMs, &calls)
+			&preview, &truncated, &outcome, &provider, &model, &pin, &pout, &llmMs, &calls, &d.AgentType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, false, nil
 	}
 	if err != nil {
 		return d, false, err
 	}
+	d.AgentType = tracer.VisibleAgentType(d.Class, d.AgentType)
 	d.Raw = json.RawMessage(raw)
 	g := geo.Lookup(d.Source)
 	d.Country, d.Flag = g.Name, g.Flag

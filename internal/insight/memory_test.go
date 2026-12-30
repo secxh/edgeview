@@ -158,3 +158,45 @@ func TestParseRangeAndBuckets(t *testing.T) {
 		assert.True(t, n >= 2 && n <= 62, "%s: %d buckets", in, n)
 	}
 }
+
+func TestMemoryAgentType(t *testing.T) {
+	m := NewMemory(100)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	mk := func(id, ip string, at time.Time, typ string) tracer.Event {
+		md := map[string]string{"agent_class": "ai_agent", "agent_score": "80", "session_stage": "recon"}
+		if typ != "" {
+			md["agent_type"] = typ
+		}
+		return tracer.Event{ID: id, DateTime: at.Format(time.RFC3339), Protocol: "HTTP", SourceIp: ip,
+			RequestURI: "/", Level: "alert", Metadata: md}
+	}
+	m.AddEvent(mk("a1", "203.0.113.1", now.Add(-2*time.Minute), ""))
+	m.AddEvent(mk("a2", "203.0.113.1", now.Add(-time.Minute), "HexStrike"))
+	m.AddEvent(mk("b1", "203.0.113.2", now.Add(-time.Minute), ""))
+	r := ParseRange("24h", now)
+
+	src, _ := m.Sources(ctx, SourceFilter{Range: r, Q: "hexstrike"})
+	if len(src.Rows) != 1 || src.Rows[0].AgentType != "HexStrike" {
+		t.Fatalf("sources: %+v", src.Rows)
+	}
+	evs, _ := m.Events(ctx, EventFilter{Range: r})
+	for _, e := range evs.Rows {
+		want := ""
+		if e.Source == "203.0.113.1" {
+			want = "HexStrike"
+		}
+		if e.AgentType != want {
+			t.Fatalf("event %s agent type %q", e.ID, e.AgentType)
+		}
+	}
+	if d, _, _ := m.Event(ctx, "a1"); d.AgentType != "HexStrike" {
+		t.Fatalf("event detail agent type %q", d.AgentType)
+	}
+	o, _ := m.Overview(ctx, r)
+	for _, h := range o.Held {
+		if h.IP == "203.0.113.1" && h.AgentType != "HexStrike" {
+			t.Fatalf("held agent type %q", h.AgentType)
+		}
+	}
+}

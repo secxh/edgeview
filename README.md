@@ -25,7 +25,7 @@
 
 **EdgeView** 是一款专注**纯被动防御**的 AI 欺骗防御蜜罐平台。它通过高拟真 Web / WordPress / 管理后台 / 数据库控制台 / MCP (Model Context Protocol) 诱饵入口，主动吸引并粘滞恶意扫描器与自主攻击型 AI Agent，在不实施任何反制或攻击行为的前提下：
 
-- **识别自动化 AI 攻击者**：结合多维行为特征（MCP 握手与工具枚举、LLM 推理节奏、凭据回传、高频探测、敏感路径遍历等）对每个来源 IP 实时计算 `AI Agent Score`，自动区分 `AI Agent`、`疑似 AI`、`扫描器` 与普通来源，并按高水位持久化保存防止降级。
+- **识别自动化 AI 攻击者**：结合多维行为特征（MCP 握手与工具枚举、LLM 推理节奏、凭据回传、高频探测、敏感路径遍历等）对每个来源 IP 实时计算 `AI Agent Score`，自动区分 `AI Agent`、`疑似 AI`、`扫描器` 与普通来源，并按高水位持久化保存防止降级。命中已知 AI 攻击框架指纹时，控制台会直接标出具体框架名称（如 ARTEX、HexStrike、RedAmon）；未能识别具体框架的来源仍显示为 `AI Agent`。框架指纹改编自 [ThreatDefence/agentic-attack-detections](https://github.com/ThreatDefence/agentic-attack-detections)，许可见 `THIRD_PARTY_NOTICES.md`。
 - **自适应迟滞消耗（Adaptive Tarpit）**：按威胁等级动态分级延迟响应与慢速流式回传（Slow Drip），精准拖慢自动化扫描与 Agent 迭代速度、消耗攻击侧 Token 与算力。
 - **全链路证据沉淀**：所有请求头、载荷、拟真响应、OWASP 漏洞映射、攻击链阶段推进与模型开销自动持久化至内部 PostgreSQL 分析库（默认保留 180 天），支持完整证据回放。
 - **标准威胁情报联动**：内置标准认证（`Authorization: Bearer` / `X-API-Key`）的增量拉取接口 `GET /api/v1/intel/ips`，可直接对接 SIEM、SOAR、WAF 或自动化封禁脚本，定期拉取最新踩中蜜罐的 IP、行为特征、判定评分与归属国家。
@@ -161,6 +161,8 @@ curl -sS -H "Authorization: Bearer <YOUR_API_TOKEN>" \
   ]
 }
 ```
+
+识别出具体 AI 攻击框架时，条目会额外返回 `agent_type` 字段，例如 `"agent_type": "ARTEX"`。
 
 ---
 

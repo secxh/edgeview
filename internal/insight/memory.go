@@ -162,6 +162,9 @@ func (v view) sources(r Range) map[string]*srcAgg {
 				a.row.UserAgent = e.UserAgent
 			}
 		}
+		if t := e.Metadata["agent_type"]; t != "" {
+			a.row.AgentType = t
+		}
 		if rk := tracer.StageRank(e.Metadata["session_stage"]); rk > a.rank {
 			a.rank = rk
 			a.row.Stage = e.Metadata["session_stage"]
@@ -179,6 +182,7 @@ func (v view) sources(r Range) map[string]*srcAgg {
 		}
 		sort.Strings(a.row.Protocols)
 		a.row.Surfaces = len(a.surfs)
+		a.row.AgentType = tracer.VisibleAgentType(a.row.Class, a.row.AgentType)
 		setCost(&a.row.Cost, a.row.Cost.Exchanges, a.held, a.req, a.resp)
 	}
 	return out
@@ -334,6 +338,7 @@ func heldRows(v view, r Range) []HeldRow {
 		behavior  map[string]int
 		class     string
 		stage     string
+		agentType string
 	}
 	by := map[string]*agg{}
 	for _, e := range v.events {
@@ -356,6 +361,9 @@ func heldRows(v view, r Range) []HeldRow {
 		if st := e.Metadata["session_stage"]; st != "" {
 			a.stage = st
 		}
+		if t := e.Metadata["agent_type"]; t != "" {
+			a.agentType = t
+		}
 		name := lureOf(e)
 		if name == "" {
 			name = featureOf(e.AlertReason)
@@ -369,7 +377,8 @@ func heldRows(v view, r Range) []HeldRow {
 	}
 	out := make([]HeldRow, 0, len(by))
 	for ip, a := range by {
-		row := HeldRow{IP: ip, HeldSeconds: int64(a.held / 1000), HeldMs: int64(a.held), Requests: a.req, Class: a.class, Stage: a.stage}
+		row := HeldRow{IP: ip, HeldSeconds: int64(a.held / 1000), HeldMs: int64(a.held), Requests: a.req, Class: a.class, Stage: a.stage,
+			AgentType: tracer.VisibleAgentType(a.class, a.agentType)}
 		c := geo.Lookup(ip)
 		row.Country, row.CountryCode, row.Flag = c.Name, c.Code, c.Flag
 		best, n := "", 0
@@ -426,6 +435,7 @@ func (m *Memory) Sources(_ context.Context, f SourceFilter) (SourcePage, error) 
 		if f.IP == "" && q != "" &&
 			!strings.Contains(a.row.IP, q) &&
 			!strings.Contains(strings.ToLower(a.row.UserAgent), q) &&
+			!strings.Contains(strings.ToLower(a.row.AgentType), q) &&
 			!strings.Contains(strings.ToLower(strings.Join(a.row.Signals, ",")), q) {
 			continue
 		}
@@ -572,6 +582,7 @@ func rowOf(e tracer.Event, x tracer.Exchange, hasX bool) EventRow {
 		Method: e.HTTPMethod, URI: e.RequestURI, Level: levelOf(e), AlertReason: e.AlertReason,
 		OwaspID: e.OwaspID, OwaspName: e.OwaspName, AttackType: e.AttackType,
 		Class: e.Metadata["agent_class"], Stage: e.Metadata["session_stage"],
+		AgentType: tracer.VisibleAgentType(e.Metadata["agent_class"], e.Metadata["agent_type"]),
 	}
 	c := geo.Lookup(row.Source)
 	row.Country, row.CountryCode, row.Flag = c.Name, c.Code, c.Flag
@@ -627,6 +638,18 @@ func (m *Memory) Events(_ context.Context, f EventFilter) (EventPage, error) {
 		hi = len(rows)
 	}
 	page.Rows = append(page.Rows, rows[lo:hi]...)
+	types := map[string]string{}
+	for _, e := range v.events {
+		if t := e.Metadata["agent_type"]; t != "" {
+			types[evSource(e)] = t
+		}
+	}
+	for i := range page.Rows {
+		r := &page.Rows[i]
+		if r.AgentType == "" {
+			r.AgentType = tracer.VisibleAgentType(r.Class, types[r.Source])
+		}
+	}
 	return page, nil
 }
 
@@ -642,6 +665,14 @@ func (m *Memory) Event(_ context.Context, id string) (EventDetail, bool, error) 
 		}
 		x, ok := m.exchanges[id]
 		d.EventRow = rowOf(e, x, ok)
+		if d.AgentType == "" && tracer.IsAgentClass(d.Class) {
+			for j := len(m.events) - 1; j >= 0; j-- {
+				if t := m.events[j].Metadata["agent_type"]; t != "" && evSource(m.events[j]) == d.Source {
+					d.AgentType = t
+					break
+				}
+			}
+		}
 		if ok {
 			d.Exchange = ExchangeOf(x)
 		}

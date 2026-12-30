@@ -280,12 +280,13 @@
         if (!prev.country && item.country) prev.country = item.country;
         if (!prev.flag && item.flag) prev.flag = item.flag;
         if (!prev.behavior && item.behavior) prev.behavior = item.behavior;
+        if (!prev.agentType && item.agentType) prev.agentType = item.agentType;
       };
 
       for (const r of (overview.held || []).slice(0, 60)) {
         push({
           ip: r.ip, country: r.country || '', countryCode: r.country_code || '', flag: r.flag || '',
-          class: r.class || 'unknown', stage: r.stage || '',
+          class: r.class || 'unknown', agentType: r.agent_type || '', stage: r.stage || '',
           heldMs: r.held_ms || (r.held_seconds || 0) * 1000, requests: r.requests || 1,
           behavior: r.behavior || '',
         });
@@ -293,7 +294,7 @@
       for (const ev of (events || []).slice(0, 30)) {
         push({
           ip: ev.source, country: ev.country || '', countryCode: ev.country_code || '', flag: ev.flag || '',
-          class: ev.class || 'unknown', stage: ev.stage || '',
+          class: ev.class || 'unknown', agentType: ev.agent_type || '', stage: ev.stage || '',
           heldMs: ev.held_ms || 0, requests: 1,
           behavior: ev.alert_reason || ev.uri || ev.protocol || '',
         });
@@ -412,7 +413,7 @@
       }
       this.canvas.style.cursor = best.ip ? 'pointer' : 'grab';
       const tr = E.t || ((zh) => zh);
-      const clsName = E.CLASS[best.class] || tr('未分类', 'Unknown');
+      const clsName = E.CLASS[best.class] ? E.classLabel(best.class, best.agentType) : tr('未分类', 'Unknown');
       this.tip.textContent = '';
       const addRow = (k, v, cls) => {
         const d = document.createElement('div');
@@ -863,7 +864,8 @@
 
     _drawCallout(ctx, a, pt, light) {
       const tr = E.t || ((zh) => zh);
-      const title = (a.class === 'ai_agent' ? 'AI Agent · ' : tr('疑似 AI · ', 'Likely AI · ')) + (a.ip || a.country);
+      const kind = a.agentType ? E.classLabel(a.class, a.agentType) : (a.class === 'ai_agent' ? 'AI Agent' : tr('疑似 AI', 'Likely AI'));
+      const title = kind + ' · ' + (a.ip || a.country);
       const sub = [a.country || tr('未知地区', 'Unknown'), a.heldMs ? tr('迟滞 ', 'Held ') + E.fmtHeld(a.heldMs) : E.fmtN(a.requests) + tr(' 次命中', ' hits')].join(' · ');
       ctx.font = '700 11.5px ui-monospace, Menlo, sans-serif';
       const w1 = ctx.measureText(title).width;

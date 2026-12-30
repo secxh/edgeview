@@ -79,6 +79,9 @@ var signalWeight = map[string]int{
 	"multi_protocol":    10,
 	"ai_user_agent":     20,
 	"llm_pacing":        10,
+
+	signalAgentFramework:     60, // fingerprint of a known AI attack framework
+	signalAgentFrameworkHint: 30, // weaker fingerprint of a known AI attack framework
 }
 
 var scannerSignalWeight = map[string]int{
@@ -115,6 +118,9 @@ type sessionProfile struct {
 	gaps      []time.Duration // most recent inter-event gaps (ring)
 	userAgent string
 
+	agentType       string
+	agentTypeStrong bool
+
 	// Cost imposed on the source, from recorded exchanges.
 	exchanges int
 	heldMs    int64
@@ -134,6 +140,7 @@ type SessionSummary struct {
 	AgentScore   int      `json:"agent_score"`
 	ScannerScore int      `json:"scanner_score"`
 	Class        string   `json:"class"`
+	AgentType    string   `json:"agent_type,omitempty"`
 	Signals      []string `json:"signals"`
 	UserAgent    string   `json:"user_agent,omitempty"`
 
@@ -294,6 +301,7 @@ func (p *profiler) observeAt(e Event, now time.Time) Event {
 		return e
 	}
 	signals, stage := detect(e)
+	agentType, strong := DetectAgentType(e)
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -319,6 +327,12 @@ func (p *profiler) observeAt(e Event, now time.Time) Event {
 	for _, sig := range signals {
 		s.signals[sig] = true
 	}
+	if agentType != "" && (s.agentType == "" || (strong && !s.agentTypeStrong)) {
+		s.agentType, s.agentTypeStrong = agentType, strong
+		delete(s.signals, signalAgentFrameworkHint)
+		sig, _ := AgentTypeWeight(strong)
+		s.signals[sig] = true
+	}
 	if len(s.protocols) > 1 {
 		s.signals["multi_protocol"] = true
 	}
@@ -335,6 +349,11 @@ func (p *profiler) observeAt(e Event, now time.Time) Event {
 	md["agent_score"] = strconv.Itoa(sum.AgentScore)
 	md["agent_class"] = sum.Class
 	md["agent_signals"] = strings.Join(sum.Signals, ",")
+	if sum.AgentType != "" {
+		md["agent_type"] = sum.AgentType
+	} else {
+		delete(md, "agent_type")
+	}
 	e.Metadata = md
 
 	if e.Level == "" && (sum.Class == ClassAIAgent || sum.Class == ClassLikelyAIAgent) {
@@ -410,6 +429,9 @@ func summarize(s *sessionProfile) SessionSummary {
 
 	class := ClassUnknown
 	switch {
+	case s.agentTypeStrong:
+		// Known AI attack frameworks often drive ordinary scanners in bursts.
+		class = ClassAIAgent
 	case agent >= scoreAIAgent && scanner < scoreScanner*3/2:
 		class = ClassAIAgent
 	case agent >= scoreLikelyAIAgent && scanner < scoreScanner:
@@ -431,6 +453,7 @@ func summarize(s *sessionProfile) SessionSummary {
 		AgentScore:   agent,
 		ScannerScore: scanner,
 		Class:        class,
+		AgentType:    VisibleAgentType(class, s.agentType),
 		Signals:      sigs,
 		UserAgent:    s.userAgent,
 

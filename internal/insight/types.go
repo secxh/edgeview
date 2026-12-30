@@ -147,6 +147,7 @@ type HeldRow struct {
 	HeldMs      int64  `json:"held_ms"`
 	Requests    int    `json:"requests"`
 	Class       string `json:"class,omitempty"`
+	AgentType   string `json:"agent_type,omitempty"`
 	Stage       string `json:"stage,omitempty"`
 	Behavior    string `json:"behavior,omitempty"`
 }
@@ -180,6 +181,7 @@ type SourceRow struct {
 	Alerts      int       `json:"alerts"`
 	Protocols   []string  `json:"protocols"`
 	Class       string    `json:"class"`
+	AgentType   string    `json:"agent_type,omitempty"`
 	Stage       string    `json:"stage"`
 	AgentScore  int       `json:"agent_score"`
 	Signals     []string  `json:"signals"`
@@ -320,6 +322,7 @@ type EventRow struct {
 	OwaspName   string    `json:"owasp_name,omitempty"`
 	AttackType  string    `json:"attack_type,omitempty"`
 	Class       string    `json:"class,omitempty"`
+	AgentType   string    `json:"agent_type,omitempty"`
 	Stage       string    `json:"stage,omitempty"`
 	RespStatus  int       `json:"resp_status,omitempty"`
 	RespBytes   int       `json:"resp_bytes"`

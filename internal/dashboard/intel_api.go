@@ -15,6 +15,7 @@ type intelIPItem struct {
 	Country     string    `json:"country"`
 	CountryCode string    `json:"country_code"`
 	Class       string    `json:"class"`
+	AgentType   string    `json:"agent_type,omitempty"`
 	AgentScore  int       `json:"agent_score"`
 	Stage       string    `json:"stage"`
 	Features    []string  `json:"features"`
@@ -29,12 +30,12 @@ type intelIPItem struct {
 }
 
 type intelIPResponse struct {
-	SchemaVersion string            `json:"schema_version"`
-	GeneratedAt   time.Time         `json:"generated_at"`
-	NextSince     time.Time         `json:"next_since"`
-	Window        insight.Range     `json:"window"`
-	Pagination    intelPagination   `json:"pagination"`
-	Items         []intelIPItem     `json:"items"`
+	SchemaVersion string          `json:"schema_version"`
+	GeneratedAt   time.Time       `json:"generated_at"`
+	NextSince     time.Time       `json:"next_since"`
+	Window        insight.Range   `json:"window"`
+	Pagination    intelPagination `json:"pagination"`
+	Items         []intelIPItem   `json:"items"`
 }
 
 type intelPagination struct {
@@ -240,6 +241,7 @@ func (s *Server) handleIntelIPs(w http.ResponseWriter, r *http.Request) {
 			Country:     country,
 			CountryCode: sr.CountryCode,
 			Class:       sr.Class,
+			AgentType:   sr.AgentType,
 			AgentScore:  sr.AgentScore,
 			Stage:       sr.Stage,
 			Features:    feats,

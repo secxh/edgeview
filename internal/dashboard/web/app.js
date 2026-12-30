@@ -2,7 +2,7 @@
 (() => {
   const E = window.__ev;
   const { h, s, add, clear, t, syncI18n, i18n, fmtN, fmtK, fmtDur, fmtMs, fmtHeld, heldMsOf, fmtBytes, fmtTime, fmtFull, ago, toast, copyText, api, apiSend, state,
-    areaChart, consumptionChart, sparkline, donut, barList, classBadge, stageLabel, heatmap, CLASS, CLASS_ORDER, STAGE, STAGE_HINT, RANGES, SPARK } = E;
+    areaChart, consumptionChart, sparkline, donut, barList, classBadge, classLabel, stageLabel, heatmap, CLASS, CLASS_ORDER, STAGE, STAGE_HINT, RANGES, SPARK } = E;
 
   const outcomeLabel = (k) => ({
     ok: t('模型已应答', 'LLM responded'),
@@ -209,7 +209,7 @@
       const md = raw.Metadata || {};
       clear(body);
       head.firstChild.textContent = t('事件详情 · ', 'Event · ') + (d.method ? d.method + ' ' : '') + (d.uri || d.protocol);
-      const verdict = h('span', null, classBadge(d.class), ' ', md.agent_score ? t('得分 ', 'Score ') + md.agent_score : '', ' ', d.stage ? t(' · 阶段 ', ' · Stage ') + stageLabel(d.stage) : '');
+      const verdict = h('span', null, classBadge(d.class, d.agent_type), ' ', md.agent_score ? t('得分 ', 'Score ') + md.agent_score : '', ' ', d.stage ? t(' · 阶段 ', ' · Stage ') + stageLabel(d.stage) : '');
       add(body, [
         sec(t('概览', 'Summary'), kv([
           [t('时间', 'Time'), fmtFull(d.time)], [t('事件 ID', 'Event ID'), h('span', { class: 'mono', text: d.id })],
@@ -481,7 +481,7 @@
       const isAI = e.class === 'ai_agent' || e.class === 'likely_ai_agent';
       const tone = e.class === 'ai_agent' ? ' ai' : e.class === 'likely_ai_agent' ? ' lai' : e.class === 'scanner' ? ' sc' : '';
       const detail = [e.protocol, e.method, e.uri || e.alert_reason || t('探测', 'probe')].filter(Boolean).join(' ');
-      const pill = isAI ? classBadge(e.class)
+      const pill = isAI ? classBadge(e.class, e.agent_type)
         : (e.held_ms >= 500 ? h('span', { class: 'badge s-ok', text: t('迟滞 ', 'Held ') + fmtHeld(e.held_ms) }) : classBadge(e.class || 'unknown'));
       return h('button', { type: 'button', class: 'stream-item' + tone, onclick: () => openEvent(e.id) },
         h('span', { class: 'st-t', text: fmtTime(e.time, true) }),
@@ -508,7 +508,7 @@
         h('span', { class: 'ts-ip' }, flagIcon(r.flag, r.country), h('span', { text: r.ip })),
         h('span', { class: 'ts-sub', text: [r.country || t('未知地区', 'Unknown'), stageLabel(r.stage), fmtN(r.requests) + t(' 次', ' hits')].filter(Boolean).join(' · ') })),
       h('span', { class: 'ts-end' },
-        classBadge(r.class),
+        classBadge(r.class, r.agent_type),
         h('small', { text: heldMsOf(r.cost) > 0 ? t('迟滞 ', 'Held ') + fmtHeld(heldMsOf(r.cost)) : (r.agent_score ? r.agent_score + t(' 分', ' pts') : fmtN(r.alerts) + t(' 告警', ' alerts')) }))))));
   }
 
@@ -691,6 +691,8 @@
     multi_protocol: t('多协议', 'Multi-Protocol'),
     ai_user_agent: t('AI 客户端', 'AI User-Agent'),
     llm_pacing: t('模型节奏', 'LLM Pacing'),
+    agent_framework: t('AI 攻击框架指纹', 'AI Framework Fingerprint'),
+    agent_framework_hint: t('疑似 AI 攻击框架指纹', 'Possible AI Framework Fingerprint'),
     burst_rate: t('突发扫描', 'Burst Scan'),
     scanner_ua: t('扫描器标识', 'Scanner UA'),
   })[sig] || sig;
@@ -711,7 +713,7 @@
       onkeydown: (e) => { if (e.key === 'Enter') e.currentTarget.click(); } },
       h('div', { class: 't' }, flagIcon(r.flag, r.country), h('span', { class: 'ip', text: r.ip }), h('span', { class: 'score', title: t('AI 得分', 'AI Score'), text: String(r.agent_score || 0) })),
       h('div', { class: 'sp' }, sparkline(r.spark || [], SPARK[r.class])),
-      h('div', { class: 'm' }, classBadge(r.class), stagePill(r.stage), h('span', { text: fmtN(r.requests) + t(' 次', ' hits') }),
+      h('div', { class: 'm' }, classBadge(r.class, r.agent_type), stagePill(r.stage), h('span', { text: fmtN(r.requests) + t(' 次', ' hits') }),
         heldMsOf(r.cost) ? h('span', { text: t('拖住 ', 'Held ') + fmtHeld(heldMsOf(r.cost)) }) : null, h('span', { text: ago(r.last_seen) })));
   }
 
@@ -732,7 +734,7 @@
       },
         h('span', { class: 'held-ip' }, flagIcon(r.flag, r.country), h('span', { class: 'mono', text: r.ip })),
         h('span', { class: 'held-time' }, h('b', { text: r.held_ms ? fmtMs(r.held_ms) : '0 ms' }), h('small', { text: fmtN(r.requests) + t(' 次请求', ' reqs') })),
-        h('span', { class: 'held-beh' }, classBadge(r.class), stagePill(r.stage), h('span', { class: 'trail-why', text: r.behavior || t('暂无主要行为', 'No primary behavior') }))))));
+        h('span', { class: 'held-beh' }, classBadge(r.class, r.agent_type), stagePill(r.stage), h('span', { class: 'trail-why', text: r.behavior || t('暂无主要行为', 'No primary behavior') }))))));
     });
   }
 
@@ -766,7 +768,7 @@
     const spanSec = d.first_seen && d.last_seen ? Math.max(0, Math.round((new Date(d.last_seen) - new Date(d.first_seen)) / 1000)) : 0;
     const head = h('div', { class: 'dhead' },
       h('div', { class: 'ident' },
-        h('div', { class: 'iprow' }, flagIcon(d.flag, d.country), h('span', { class: 'ip', text: d.ip }), classBadge(d.class), stagePill(d.stage)),
+        h('div', { class: 'iprow' }, flagIcon(d.flag, d.country), h('span', { class: 'ip', text: d.ip }), classBadge(d.class, d.agent_type), stagePill(d.stage)),
         h('p', { class: 'verdict', text: verdict }),
         h('div', { class: 'facts' },
           fact(t('地区', 'Country'), d.country || t('未知地区', 'Unknown')),
@@ -838,7 +840,9 @@
   const miniStat = (l, v, sub) => h('div', null, h('div', { class: 'l', text: l }), h('div', { class: 'v', text: v }), h('div', { class: 's', text: sub }));
 
   function verdictText(d) {
-    const who = CLASS[d.class] || CLASS.unknown;
+    const base = CLASS[d.class] || CLASS.unknown;
+    const label = classLabel(d.class, d.agent_type);
+    const who = label === base ? base : label + t('（AI Agent）', ' [AI Agent]');
     const stage = stageLabel(d.stage);
     if (i18n.isEn()) {
       return who + ' (AI score ' + (d.agent_score || 0) + '), stage "' + stage + '". ' +
@@ -915,7 +919,7 @@
           h('span', { class: 'ev-type' }, owaspBadge(e)),
           h('span', { class: 'ev-who' },
             h('span', { class: 'badge ' + (e.level === 'alert' ? 'alert' : 'noise'), text: e.level === 'alert' ? t('攻击', 'Alert') : t('普通', 'Normal') }),
-            e.class ? classBadge(e.class) : null,
+            e.class ? classBadge(e.class, e.agent_type) : null,
             stagePill(e.stage)),
           h('span', { class: 'ev-stat' },
             e.resp_status ? h('span', { class: 'badge ' + (e.resp_status < 300 ? 's-ok' : e.resp_status < 400 ? 's-warn' : 's-bad'), text: String(e.resp_status) }) : h('span', { class: 'mu', text: '—' }),
